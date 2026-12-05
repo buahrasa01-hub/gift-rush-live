@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>🎁 Gift Rush Live</title>
+<style>
+/* ── Reset & base ─────────────────────────────────────────────────────────── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;height:100%}
+body{
+  min-height:100vh;
+  font-family:'Segoe UI',system-ui,sans-serif;
+  background:#06091a;
+  color:#e8f0ff;
+  overflow-x:hidden;
+  user-select:none;
+}
+
+/* ── Snow layer ───────────────────────────────────────────────────────────── */
+#snow{
+  position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;
+}
+.flake{
+  position:absolute;top:-20px;
+  animation:fall linear infinite;
+  color:#fff;opacity:.7;font-size:1rem;
+}
+@keyframes fall{
+  to{transform:translateY(110vh) rotate(360deg);opacity:0}
+}
+
+/* ── Layout ───────────────────────────────────────────────────────────────── */
+#root{
+  position:relative;z-index:1;
+  display:grid;
+  grid-template-columns:1fr 260px;
+  grid-template-rows:auto auto auto 1fr auto auto;
+  min-height:100vh;
+  max-width:1200px;margin:0 auto;
+  gap:12px;padding:12px;
+}
+@media(max-width:700px){
+  #root{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto auto}
+  #sidebar{grid-row:5}
+}
+
+/* ── Header / HUD ─────────────────────────────────────────────────────────── */
+#hud{
+  grid-column:1/-1;
+  background:linear-gradient(135deg,#0d1b3e 0%,#1a3a6e 100%);
+  border:1px solid #2a4a8a;
+  border-radius:14px;padding:12px 18px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:14px;
+}
+#hud-left{display:flex;align-items:center;gap:14px;flex:1 1 auto}
+#hud-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#timer-wrap{text-align:center}
+#timer{font-size:2.4rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#timer.urgent{color:#ff5555;animation:pulse .5s infinite alternate}
+@keyframes pulse{to{opacity:.5}}
+#phase-label{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;opacity:.7}
+#wishlist-wrap{text-align:center}
+#wishlist-label{font-size:.72rem;opacity:.7;text-transform:uppercase}
+#wishlist-val{font-size:1.2rem;font-weight:700;color:#ffd700}
+#players-count{font-size:.88rem;opacity:.8}
+#demo-badge{
+  background:#8b2000;border-radius:8px;padding:4px 10px;
+  font-size:.78rem;font-weight:700;display:none;
+}
+
+/* ── Sleigh progress bar ─────────────────────────────────────────────────── */
+#progress-wrap{
+  grid-column:1/-1;
+  background:#0d1b3e;border:1px solid #2a4a8a;
+  border-radius:10px;padding:8px 14px;
+}
+#progress-label{
+  display:flex;justify-content:space-between;
+  font-size:.8rem;opacity:.8;margin-bottom:5px;
+}
+#progress-bar-bg{
+  height:18px;background:#111d3a;border-radius:8px;overflow:hidden;
+}
+#progress-bar{
+  height:100%;background:linear-gradient(90deg,#c8201a,#ff9900,#ffd700);
+  border-radius:8px;transition:width .3s ease;width:0%;
+}
+
+/* ── Game area ────────────────────────────────────────────────────────────── */
+#game{
+  grid-column:1;
+  display:flex;flex-direction:column;
+  gap:0;
+}
+#lanes{
+  flex:1;
+  position:relative;
+  display:flex;flex-direction:column;gap:6px;
+  background:#080f24;border:1px solid #1a2a5a;border-radius:12px;
+  padding:10px 8px;overflow:hidden;
+  min-height:340px;
+}
+.lane{
+  position:relative;
+  flex:1;
+  min-height:72px;
+  background:linear-gradient(90deg,#0d1b3e 0%,#060c1f 100%);
+  border-radius:8px;overflow:hidden;
+  border:1px solid #1a2a5a;
+}
+/* conveyor belt lines */
+.lane::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0,transparent 38px,rgba(255,255,255,.04) 38px,rgba(255,255,255,.04) 40px);
+  pointer-events:none;
+}
+/* lane label */
+.lane-label{
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);
+  font-size:.65rem;opacity:.35;text-transform:uppercase;letter-spacing:.06em;pointer-events:none;
+}
+
+/* ── Gift boxes ───────────────────────────────────────────────────────────── */
+.gift{
+  position:absolute;
+  top:50%;transform:translateY(-50%);
+  width:62px;height:54px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:10px;
+  font-size:1.6rem;line-height:1;
+  cursor:pointer;
+  transition:transform .08s,box-shadow .08s;
+  outline:none;
+  box-shadow:0 2px 10px rgba(0,0,0,.5);
+}
+.gift:hover,.gift:focus{transform:translateY(-50%) scale(1.1);box-shadow:0 4px 18px rgba(255,215,0,.5)}
+.gift:active{transform:translateY(-50%) scale(.93)}
+.gift-label{font-size:.6rem;font-weight:600;opacity:.85;margin-top:1px;text-transform:capitalize}
+.gift[data-type="toy"]   {background:linear-gradient(135deg,#c82030,#8b0000);border:2px solid #ff6666}
+.gift[data-type="book"]  {background:linear-gradient(135deg,#1a4f8a,#0d2a5e);border:2px solid #5599ff}
+.gift[data-type="game"]  {background:linear-gradient(135deg,#2a7a2a,#164016);border:2px solid #55cc55}
+.gift[data-type="sweet"] {background:linear-gradient(135deg,#8a2a7a,#4a1046);border:2px solid #dd88dd}
+.gift[data-type="golden"]{background:linear-gradient(135deg,#c8a000,#7a5e00);border:2px solid #ffd700;animation:glow .9s ease-in-out infinite alternate}
+.gift[data-type="coal"]  {background:linear-gradient(135deg,#2a2a2a,#111111);border:2px solid #666}
+@keyframes glow{to{box-shadow:0 0 18px 4px rgba(255,215,0,.7)}}
+
+/* wishlist highlight */
+.gift.wishlist-match{
+  outline:3px solid #ffd700;outline-offset:2px;
+}
+
+/* ── Podium overlay ───────────────────────────────────────────────────────── */
+#podium{
+  display:none;position:absolute;inset:0;
+  background:rgba(6,9,26,.9);
+  border-radius:12px;
+  flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;z-index:20;
+}
+#podium.visible{display:flex}
+#podium h2{font-size:1.8rem;color:#ffd700}
+#podium-list{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.podium-entry{
+  background:#0d1b3e;border:1px solid #2a4a8a;border-radius:10px;
+  padding:10px 18px;text-align:center;min-width:100px;
+}
+.podium-rank{font-size:1.6rem}
+.podium-name{font-size:.9rem;font-weight:600;margin:4px 0}
+.podium-score{font-size:1.1rem;color:#ffd700;font-weight:700}
+
+/* ── Sidebar ──────────────────────────────────────────────────────────────── */
+#sidebar{
+  grid-column:2;
+  display:flex;flex-direction:column;gap:10px;
+}
+@media(max-width:700px){#sidebar{grid-column:1}}
+
+.panel{
+  background:#0d1b3e;border:1px solid #1a2a5a;border-radius:12px;padding:12px;
+}
+.panel h3{
+  font-size:.8rem;text-transform:uppercase;letter-spacing:.07em;
+  opacity:.65;margin-bottom:8px;
+}
+
+/* leaderboard */
+#lb-list{list-style:none;display:flex;flex-direction:column;gap:4px}
+.lb-row{
+  display:flex;align-items:center;gap:6px;
+  font-size:.85rem;padding:3px 4px;border-radius:5px;
+}
+.lb-row.me{background:rgba(255,215,0,.12)}
+.lb-rank{width:18px;text-align:right;opacity:.55;font-size:.75rem}
+.lb-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb-score{font-weight:700;color:#ffd700;font-variant-numeric:tabular-nums}
+
+/* feed */
+#feed-list{
+  list-style:none;
+  display:flex;flex-direction:column;gap:4px;
+  max-height:160px;overflow-y:auto;overflow-x:hidden;
+}
+.feed-row{font-size:.78rem;line-height:1.3;opacity:.9}
+.feed-row .pts{font-weight:700}
+.feed-row .pts.pos{color:#55ff99}
+.feed-row .pts.neg{color:#ff5555}
+.feed-row .pts.bonus{color:#ffd700}
+
+/* emotes */
+#emote-bar{display:flex;gap:6px;justify-content:center;margin-top:4px}
+.emote-btn{
+  font-size:1.5rem;background:transparent;border:1px solid #2a4a8a;
+  border-radius:8px;cursor:pointer;padding:4px 8px;
+  transition:transform .1s,background .1s;
+}
+.emote-btn:hover{background:#1a3a6e;transform:scale(1.2)}
+.emote-btn:focus{outline:2px solid #ffd700}
+#emote-stream{
+  min-height:28px;overflow:hidden;position:relative;
+}
+.emote-pop{
+  position:absolute;
+  animation:emote-rise 1.8s forwards;
+  font-size:1.4rem;
+  pointer-events:none;
+}
+@keyframes emote-rise{
+  0%{opacity:1;transform:translateY(0) scale(1)}
+  80%{opacity:.6;transform:translateY(-36px) scale(1.2)}
+  100%{opacity:0;transform:translateY(-50px) scale(.8)}
+}
+
+/* ── Name input ───────────────────────────────────────────────────────────── */
+#name-row{
+  display:flex;gap:6px;align-items:center;
+  grid-column:1/-1;
+  flex-wrap:wrap;
+}
+#name-input{
+  flex:1 1 160px;
+  background:#0d1b3e;border:1px solid #2a4a8a;
+  color:#e8f0ff;border-radius:8px;padding:6px 10px;
+  font-size:.9rem;min-width:0;
+}
+#name-input:focus{outline:2px solid #ffd700}
+#name-btn{
+  background:#1a4fa0;border:none;color:#e8f0ff;border-radius:8px;
+  padding:6px 14px;cursor:pointer;font-size:.9rem;white-space:nowrap;
+}
+#name-btn:hover{background:#2460c8}
+
+/* ── How-to ───────────────────────────────────────────────────────────────── */
+#howto{
+  grid-column:1/-1;
+  background:#0d1b3e;border:1px solid #1a2a5a;border-radius:12px;
+  padding:10px 16px;font-size:.8rem;line-height:1.6;opacity:.8;
+}
+#howto strong{color:#ffd700}
+
+/* ── Badge ────────────────────────────────────────────────────────────────── */
+#netlify-badge{
+  grid-column:1/-1;text-align:center;
+  font-size:.72rem;opacity:.55;padding:4px 0 2px;
+}
+#netlify-badge a{color:#00d5ff;text-decoration:none}
+</style>
+</head>
+<body>
+
+<!-- Snow -->
+<div id="snow"></div>
+
+<div id="root">
+
+  <!-- HUD -->
+  <div id="hud">
+    <div id="hud-left">
+      <div><div style="font-size:1.5rem;font-weight:900">🎁 Gift Rush Live</div><div style="font-size:.75rem;opacity:.75">One shared sleigh. Everyone races. Live on Netlify Server.</div></div>
+      <div>
+        <div id="timer-wrap">
+          <div id="timer">60</div>
+          <div id="phase-label">Playing</div>
+        </div>
+      </div>
+      <div id="wishlist-wrap">
+        <div id="wishlist-label">Wishlist target</div>
+        <div id="wishlist-val">🎁 toy</div>
+      </div>
+    </div>
+    <div id="hud-right">
+      <div id="players-count">👤 1 player</div>
+      <div id="demo-badge">⚠ Demo mode</div>
+    </div>
+  </div>
+
+  <!-- Progress bar -->
+  <div id="progress-wrap">
+    <div id="progress-label">
+      <span>🛷 Sleigh progress</span>
+      <span id="progress-text">0 / 600 pts</span>
+    </div>
+    <div id="progress-bar-bg">
+      <div id="progress-bar"></div>
+    </div>
+  </div>
+
+  <!-- Name row -->
+  <div id="name-row">
+    <input id="name-input" type="text" maxlength="24" placeholder="Your Elf name…" autocomplete="off"/>
+    <button id="name-btn">Update name</button>
+  </div>
+
+  <!-- Game lanes -->
+  <div id="game">
+    <div id="lanes">
+      <div class="lane" id="lane0"><span class="lane-label">Lane 1</span></div>
+      <div class="lane" id="lane1"><span class="lane-label">Lane 2</span></div>
+      <div class="lane" id="lane2"><span class="lane-label">Lane 3</span></div>
+      <div id="podium">
+        <h2>🏆 Round Over!</h2>
+        <div id="podium-list"></div>
+        <p id="podium-countdown" style="opacity:.6;font-size:.85rem"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="panel">
+      <h3>🏅 Leaderboard</h3>
+      <ul id="lb-list"></ul>
+    </div>
+    <div class="panel">
+      <h3>📣 Claim feed</h3>
+      <ul id="feed-list"></ul>
+    </div>
+    <div class="panel">
+      <h3>Emotes</h3>
+      <div id="emote-bar">
+        <button class="emote-btn" data-e="🎁" title="Gift">🎁</button>
+        <button class="emote-btn" data-e="🔔" title="Bell">🔔</button>
+        <button class="emote-btn" data-e="⭐" title="Star">⭐</button>
+      </div>
+      <div id="emote-stream"></div>
+    </div>
+  </div>
+
+  <!-- How to play -->
+  <div id="howto">
+    <strong>How to play:</strong>
+    Click/tap gifts as they slide across the lanes to claim them.
+    <strong>Golden 🌟</strong> = 30 pts (rare!) &nbsp;|&nbsp;
+    <strong>Coal 🪨</strong> = −15 pts &nbsp;|&nbsp;
+    Others = 10 pts.
+    Matching the <strong>Wishlist target</strong> doubles your points.
+    Build a <strong>combo streak</strong> for up to +10 bonus pts.
+    Everyone shares the <strong>Sleigh</strong> — reach <strong>600 pts</strong> together to trigger a podium early!
+  </div>
+
+  <!-- Netlify badge -->
+  <div id="netlify-badge">
+    Powered by <a href="https://docs.netlify.com/netlify-server/" target="_blank" rel="noopener">Netlify Server</a>
+    — one long-lived process, WebSockets + in-memory state
+  </div>
+
+</div><!-- /root -->
+
+<script>
+(function(){
+'use strict';
+
+// ─── Snow ────────────────────────────────────────────────────────────────────
+const snowEl = document.getElementById('snow');
+const SNOWFLAKES = ['❄','❅','❆','*','.'];
+for(let i=0;i<40;i++){
+  const f = document.createElement('span');
+  f.className='flake';
+  f.textContent=SNOWFLAKES[Math.floor(Math.random()*SNOWFLAKES.length)];
+  f.style.left=Math.random()*100+'vw';
+  f.style.fontSize=(0.6+Math.random()*1.1)+'rem';
+  f.style.animationDuration=(5+Math.random()*10)+'s';
+  f.style.animationDelay=(-Math.random()*10)+'s';
+  f.style.opacity=(0.3+Math.random()*0.6).toString();
+  snowEl.appendChild(f);
+}
+
+// ─── Gift type emoji + label map ─────────────────────────────────────────────
+const GIFT_EMOJI = {toy:'🧸',book:'📚',game:'🕹️',sweet:'🍬',golden:'⭐',coal:'🪨'};
+const WISHLIST_EMOJI = {toy:'🧸',book:'📚',game:'🕹️',sweet:'🍬',golden:'⭐'};
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let myId       = null;
+let myName     = null;
+let phase      = 'playing';
+let endsAt     = Date.now() + 60000;
+let wishlist   = 'toy';
+let sleigh     = 0;
+const GOAL     = 600;
+const liveGifts = new Map();  // giftId -> {el, gift, animFrame}
+let ws         = null;
+let reconnectAttempt = 0;
+let reconnectTimer   = null;
+let demoMode   = false;
+
+// ─── UI refs ─────────────────────────────────────────────────────────────────
+const timerEl        = document.getElementById('timer');
+const phaseLabelEl   = document.getElementById('phase-label');
+const wishlistValEl  = document.getElementById('wishlist-val');
+const progressBarEl  = document.getElementById('progress-bar');
+const progressTextEl = document.getElementById('progress-text');
+const lbListEl       = document.getElementById('lb-list');
+const feedListEl     = document.getElementById('feed-list');
+const podiumEl       = document.getElementById('podium');
+const podiumListEl   = document.getElementById('podium-list');
+const podiumCountEl  = document.getElementById('podium-countdown');
+const playersCountEl = document.getElementById('players-count');
+const demoBadgeEl    = document.getElementById('demo-badge');
+const nameInputEl    = document.getElementById('name-input');
+const nameBtnEl      = document.getElementById('name-btn');
+const laneEls        = [0,1,2].map(i => document.getElementById('lane'+i));
+const emoteStreamEl  = document.getElementById('emote-stream');
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+function esc(s){ return String(s).replace(/[<>&"]/g,''); }
+
+function setWishlist(wl){
+  wishlist = wl;
+  const em = WISHLIST_EMOJI[wl] || '🎁';
+  wishlistValEl.textContent = em+' '+wl;
+  // Update gift highlights
+  for(const [,entry] of liveGifts){
+    entry.el.classList.toggle('wishlist-match', entry.gift.type === wishlist);
+  }
+}
+
+function setSleigh(pts){
+  sleigh = Math.max(0, pts);
+  const pct = Math.min(100, sleigh / GOAL * 100);
+  progressBarEl.style.width = pct+'%';
+  progressTextEl.textContent = sleigh+' / '+GOAL+' pts';
+}
+
+function setPhase(ph, _endsAt){
+  phase  = ph;
+  endsAt = _endsAt;
+  if(ph === 'podium'){
+    phaseLabelEl.textContent = 'Podium';
+  } else {
+    phaseLabelEl.textContent = 'Playing';
+    podiumEl.classList.remove('visible');
+  }
+}
+
+// ─── Timer loop ───────────────────────────────────────────────────────────────
+function tickTimer(){
+  const remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+  timerEl.textContent = remaining;
+  timerEl.classList.toggle('urgent', remaining <= 10 && phase === 'playing');
+  if(phase === 'podium'){
+    podiumCountEl.textContent = 'Next round in '+remaining+'s…';
+  }
+}
+setInterval(tickTimer, 500);
+
+// ─── Gift rendering ───────────────────────────────────────────────────────────
+function spawnGiftEl(gift){
+  if(liveGifts.has(gift.id)) return;
+  const laneEl = laneEls[gift.lane % 3];
+  if(!laneEl) return;
+
+  const el = document.createElement('div');
+  el.className = 'gift';
+  el.dataset.type = gift.type;
+  el.dataset.id   = gift.id;
+  el.setAttribute('tabindex','0');
+  el.setAttribute('role','button');
+  el.setAttribute('aria-label','Claim '+gift.type+' gift');
+  if(gift.type === wishlist) el.classList.add('wishlist-match');
+
+  const emojiEl = document.createElement('span');
+  emojiEl.textContent = GIFT_EMOJI[gift.type] || '🎁';
+  const labelEl = document.createElement('div');
+  labelEl.className = 'gift-label';
+  labelEl.textContent = gift.type;
+  el.appendChild(emojiEl);
+  el.appendChild(labelEl);
+
+  el.addEventListener('click',  () => sendClaim(gift.id));
+  el.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); sendClaim(gift.id); }});
+
+  laneEl.appendChild(el);
+
+  // Animate left→right using CSS transform via rAF
+  const startX   = -70;  // px, starts off-screen left
+  const endX     = laneEl.offsetWidth + 10;
+  const startTime = performance.now() + Math.max(0, gift.spawnAt - Date.now());
+  const duration  = gift.duration;
+
+  let raf = null;
+  function animate(now){
+    const elapsed = now - startTime;
+    if(elapsed < 0){ raf = requestAnimationFrame(animate); return; }
+    const progress = Math.min(elapsed / duration, 1);
+    const x = startX + progress * (endX - startX);
+    el.style.left = x+'px';
+    if(progress < 1){
+      raf = requestAnimationFrame(animate);
+    } else {
+      removeGiftEl(gift.id);
+    }
+  }
+  raf = requestAnimationFrame(animate);
+  liveGifts.set(gift.id, {el, gift, raf});
+}
+
+function removeGiftEl(id){
+  const entry = liveGifts.get(id);
+  if(!entry) return;
+  cancelAnimationFrame(entry.raf);
+  entry.el.remove();
+  liveGifts.delete(id);
+}
+
+function clearAllGifts(){
+  for(const [id] of liveGifts) removeGiftEl(id);
+}
+
+// ─── Send helpers ─────────────────────────────────────────────────────────────
+function sendClaim(giftId){
+  if(demoMode){ demoProcessClaim(giftId); return; }
+  if(ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({t:'claim',giftId}));
+    // Optimistically remove so we don't double-click
+    removeGiftEl(giftId);
+  }
+}
+
+function sendEmote(e){
+  if(!demoMode && ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({t:'emote',e}));
+  }
+  showEmotePop(myName || 'You', e);
+}
+
+// ─── Leaderboard render ───────────────────────────────────────────────────────
+function renderLeaderboard(lb){
+  if(!lb || !lb.length){ lbListEl.innerHTML='<li style="opacity:.5;font-size:.8rem">Waiting…</li>'; return; }
+  lbListEl.innerHTML = lb.map((p,i) => `
+    <li class="lb-row${p.id===myId?' me':''}">
+      <span class="lb-rank">${i+1}</span>
+      <span class="lb-name">${esc(p.name)}${p.bot?' <span style="opacity:.45;font-size:.7rem">[BOT]</span>':''}</span>
+      <span class="lb-score">${p.score}</span>
+    </li>`).join('');
+}
+
+// ─── Feed ─────────────────────────────────────────────────────────────────────
+function addFeed(entry){
+  const isPos = entry.points > 0;
+  const isMe  = entry.by === myId;
+  const ptsStr = (isPos?'+':'')+entry.points;
+  const cls   = entry.points === 0 ? '' : isPos ? 'pos' : 'neg';
+  const streakStr = (entry.streak >= 2) ? ` 🔥×${entry.streak}` : '';
+  const li = document.createElement('li');
+  li.className = 'feed-row';
+  li.innerHTML = `${isMe?'<strong>You</strong>':esc(entry.name)} claimed ${GIFT_EMOJI[entry.type]||'🎁'} <span class="pts ${cls}">${esc(ptsStr)}</span>${streakStr}`;
+  feedListEl.prepend(li);
+  while(feedListEl.children.length > 20) feedListEl.lastElementChild.remove();
+}
+
+// ─── Emote display ────────────────────────────────────────────────────────────
+function showEmotePop(fromName, e){
+  const span = document.createElement('span');
+  span.className = 'emote-pop';
+  span.textContent = e;
+  span.style.left = (10+Math.random()*60)+'%';
+  span.title = fromName;
+  emoteStreamEl.appendChild(span);
+  setTimeout(() => span.remove(), 1900);
+}
+
+// ─── Podium ───────────────────────────────────────────────────────────────────
+const MEDALS = ['🥇','🥈','🥉'];
+function showPodium(top3){
+  clearAllGifts();
+  podiumEl.classList.add('visible');
+  podiumListEl.innerHTML = (top3||[]).map((p,i)=>`
+    <div class="podium-entry">
+      <div class="podium-rank">${MEDALS[i]||''}</div>
+      <div class="podium-name">${esc(p.name)}</div>
+      <div class="podium-score">${p.score} pts</div>
+    </div>`).join('');
+}
+
+// ─── WebSocket ────────────────────────────────────────────────────────────────
+const WS_URL = (()=>{
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return proto+'//'+location.host+'/api/ws';
+})();
+
+const MAX_RETRIES = 6;
+
+function connect(){
+  if(ws){ try{ ws.close(); }catch(_){} }
+  ws = new WebSocket(WS_URL);
+
+  ws.addEventListener('open', () => {
+    reconnectAttempt = 0;
+    demoBadgeEl.style.display = 'none';
+    demoMode = false;
+    if(myName) ws.send(JSON.stringify({t:'name',name:myName}));
+  });
+
+  ws.addEventListener('message', evt => {
+    let msg;
+    try{ msg = JSON.parse(evt.data); }catch(_){ return; }
+    handleMessage(msg);
+  });
+
+  ws.addEventListener('close', () => {
+    scheduleReconnect();
+  });
+
+  ws.addEventListener('error', () => {
+    // close event will fire after
+  });
+}
+
+function scheduleReconnect(){
+  if(reconnectAttempt >= MAX_RETRIES){
+    enterDemoMode();
+    return;
+  }
+  const delay = Math.min(1000 * Math.pow(2, reconnectAttempt), 16000);
+  reconnectAttempt++;
+  reconnectTimer = setTimeout(connect, delay);
+}
+
+function handleMessage(msg){
+  switch(msg.t){
+    case 'hello':
+      myId   = msg.id;
+      myName = msg.name;
+      nameInputEl.placeholder = msg.name;
+      applyState(msg.state);
+      break;
+
+    case 'state':
+      applyState(msg);
+      break;
+
+    case 'spawn':
+      if(phase === 'playing') spawnGiftEl(msg.gift);
+      break;
+
+    case 'claimed':
+      removeGiftEl(msg.giftId);
+      setSleigh(msg.sleigh);
+      addFeed(msg);
+      if(msg.leaderboard) renderLeaderboard(msg.leaderboard);
+      break;
+
+    case 'round':
+      setPhase(msg.phase, msg.endsAt);
+      if(msg.wishlist) setWishlist(msg.wishlist);
+      if(msg.sleigh !== undefined) setSleigh(msg.sleigh);
+      if(msg.phase === 'podium') showPodium(msg.top3);
+      if(msg.leaderboard) renderLeaderboard(msg.leaderboard);
+      break;
+
+    case 'emote':
+      showEmotePop(msg.name || 'Someone', msg.e);
+      break;
+
+    case 'presence':
+      playersCountEl.textContent = '👤 '+(msg.players||1)+' player'+(msg.players===1?'':'s');
+      break;
+
+    case 'rename':
+      // update lb if needed
+      break;
+  }
+}
+
+function applyState(state){
+  if(!state) return;
+  setPhase(state.phase, state.endsAt);
+  if(state.wishlist) setWishlist(state.wishlist);
+  setSleigh(state.sleigh || 0);
+  clearAllGifts();
+  if(state.gifts && state.phase === 'playing'){
+    for(const g of state.gifts) spawnGiftEl(g);
+  }
+  if(state.leaderboard) renderLeaderboard(state.leaderboard);
+  if(state.phase === 'podium') showPodium(state.top3);
+}
+
+// ─── Demo mode ────────────────────────────────────────────────────────────────
+const DEMO_GIFT_TYPES = ['toy','book','game','sweet','golden','coal'];
+const DEMO_WEIGHTS    = [25,20,20,20,5,10];
+let demoGiftSeq   = 0;
+let demoScore     = 0;
+let demoStreak    = 0;
+let demoWishlist  = 'toy';
+let demoSleigh    = 0;
+let demoPhase     = 'playing';
+let demoEndsAt    = 0;
+let demoTimers    = [];
+
+function demoWeightedType(){
+  let r = Math.random()*100;
+  for(let i=0;i<DEMO_GIFT_TYPES.length;i++){
+    r -= DEMO_WEIGHTS[i];
+    if(r<=0) return DEMO_GIFT_TYPES[i];
+  }
+  return 'toy';
+}
+
+function enterDemoMode(){
+  demoMode = true;
+  demoBadgeEl.style.display = 'block';
+  myId   = 'demo';
+  myName = myName || 'Elf-Demo';
+
+  demoScore = 0; demoStreak = 0; demoSleigh = 0;
+  demoPhase = 'playing';
+  demoEndsAt = Date.now() + 60000;
+  demoWishlist = DEMO_GIFT_TYPES[Math.floor(Math.random()*5)];
+
+  setPhase('playing', demoEndsAt);
+  setWishlist(demoWishlist);
+  setSleigh(0);
+  clearAllGifts();
+  renderLeaderboard([
+    {id:'demo',name:myName,score:0,bot:false},
+    {id:'b0',name:'🤖 BotDasher [BOT]',score:0,bot:true},
+    {id:'b1',name:'🤖 BotPrancer [BOT]',score:0,bot:true},
+  ]);
+
+  startDemoRound();
+}
+
+function stopDemoTimers(){
+  for(const t of demoTimers) clearInterval(t);
+  demoTimers = [];
+}
+
+function startDemoRound(){
+  stopDemoTimers();
+  demoPhase = 'playing';
+  demoEndsAt = Date.now() + 60000;
+  setPhase('playing', demoEndsAt);
+  demoWishlist = DEMO_GIFT_TYPES[Math.floor(Math.random()*5)];
+  setWishlist(demoWishlist);
+
+  // Spawn gifts
+  const spawnT = setInterval(()=>{
+    if(demoPhase !== 'playing') return;
+    const id = 'dg'+(++demoGiftSeq);
+    const type = demoWeightedType();
+    const lane = Math.floor(Math.random()*3);
+    const duration = 6000 + Math.random()*3000;
+    const gift = {id, type, lane, spawnAt:Date.now(), duration};
+    spawnGiftEl(gift);
+  }, 1800);
+  demoTimers.push(spawnT);
+
+  // Bot claims
+  const botT = setInterval(()=>{
+    if(demoPhase !== 'playing') return;
+    const all = [...liveGifts.values()];
+    if(!all.length) return;
+    if(Math.random() < 0.25){
+      const entry = all[Math.floor(Math.random()*all.length)];
+      if(entry) demoProcessClaim(entry.gift.id, true);
+    }
+  }, 1200);
+  demoTimers.push(botT);
+
+  // Round timer
+  const roundT = setTimeout(()=>{
+    endDemoRound();
+  }, 60000);
+  demoTimers.push(roundT);
+
+  // Wishlist rotation
+  const wlT = setInterval(()=>{
+    if(demoPhase !== 'playing') return;
+    demoWishlist = DEMO_GIFT_TYPES[Math.floor(Math.random()*5)];
+    setWishlist(demoWishlist);
+  }, 15000);
+  demoTimers.push(wlT);
+}
+
+const BASE_PTS = {toy:10,book:10,game:10,sweet:10,golden:30,coal:-15};
+let demoLb = [
+  {id:'demo',name:'Elf-Demo',score:0,bot:false},
+  {id:'b0',name:'🤖 BotDasher [BOT]',score:0,bot:true},
+  {id:'b1',name:'🤖 BotPrancer [BOT]',score:0,bot:true},
+];
+
+function demoProcessClaim(giftId, isBot){
+  const entry = liveGifts.get(giftId);
+  if(!entry || demoPhase !== 'playing') return;
+  const gift = entry.gift;
+  removeGiftEl(giftId);
+
+  let pts = BASE_PTS[gift.type] ?? 10;
+  if(gift.type === demoWishlist) pts *= 2;
+
+  if(isBot){
+    const botIdx = Math.floor(Math.random()*2);
+    const bot = demoLb[botIdx+1];
+    if(bot){ bot.score += pts; }
+    addFeed({by:'b'+botIdx,name:bot?bot.name:'BOT',type:gift.type,points:pts,streak:0,giftId});
+    demoSleigh = Math.max(0, demoSleigh + pts);
+    setSleigh(demoSleigh);
+  } else {
+    if(pts > 0){ demoStreak++; const bonus = Math.min(demoStreak-1,5)*2; pts += bonus; }
+    else { demoStreak = 0; }
+    demoScore += pts;
+    demoSleigh = Math.max(0, demoSleigh + pts);
+    demoLb[0].score = demoScore;
+    setSleigh(demoSleigh);
+    addFeed({by:'demo',name:myName||'You',type:gift.type,points:pts,streak:demoStreak,giftId});
+  }
+
+  demoLb.sort((a,b)=>b.score-a.score);
+  renderLeaderboard(demoLb);
+
+  if(demoSleigh >= GOAL && demoPhase === 'playing') endDemoRound();
+}
+
+function endDemoRound(){
+  stopDemoTimers();
+  demoPhase = 'podium';
+  const podiumEndsAt = Date.now() + 10000;
+  setPhase('podium', podiumEndsAt);
+  showPodium(demoLb.slice(0,3));
+  setTimeout(()=>{
+    demoScore = 0; demoStreak = 0; demoSleigh = 0;
+    for(const p of demoLb) p.score = 0;
+    renderLeaderboard(demoLb);
+    setSleigh(0);
+    clearAllGifts();
+    startDemoRound();
+  }, 10000);
+}
+
+// ─── Emote buttons ────────────────────────────────────────────────────────────
+document.getElementById('emote-bar').addEventListener('click', e => {
+  const btn = e.target.closest('.emote-btn');
+  if(btn) sendEmote(btn.dataset.e);
+});
+
+// ─── Name change ──────────────────────────────────────────────────────────────
+nameBtnEl.addEventListener('click', () => {
+  const val = nameInputEl.value.trim().slice(0,24);
+  if(!val) return;
+  myName = val;
+  if(!demoMode && ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({t:'name',name:val}));
+  } else if(demoMode){
+    demoLb[0].name = val;
+    renderLeaderboard(demoLb);
+  }
+  nameInputEl.placeholder = val;
+  nameInputEl.value = '';
+});
+nameInputEl.addEventListener('keydown', e => {
+  if(e.key === 'Enter') nameBtnEl.click();
+});
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+connect();
+
+})();
+</script>
+</body>
+</html>
